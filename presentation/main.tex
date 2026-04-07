@@ -1,0 +1,53 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+
+\usetheme{Madrid}
+\usecolortheme{default}
+\setbeamertemplate{navigation symbols}{}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[french]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{siunitx}
+\usepackage{pgfplots}
+\usepackage{pgfplotstable}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{hyperref}
+
+\pgfplotsset{compat=1.18}
+\sisetup{round-mode=places,round-precision=3}
+
+\definecolor{codebg}{RGB}{248,248,248}
+\definecolor{codekw}{RGB}{0,82,155}
+\definecolor{codecm}{RGB}{0,128,0}
+
+\lstset{
+  basicstyle=\ttfamily\scriptsize,
+  backgroundcolor=\color{codebg},
+  keywordstyle=\color{codekw}\bfseries,
+  commentstyle=\color{codecm},
+  showstringspaces=false,
+  frame=single,
+  breaklines=true
+}
+
+\title{Parallel Stencil-Based Heat Diffusion Solver}
+\subtitle{Soutenance HPC - Validation numerique, performance et readiness cluster}
+\author{Projet \texttt{hpc\_heat\_diffusion}}
+\date{06 avril 2026}
+
+\begin{document}
+
+\input{sections/00_title}
+\input{sections/01_context_model}
+\input{sections/02_numerics}
+\input{sections/03_architecture}
+\input{sections/04_validation}
+\input{sections/05_performance}
+\input{sections/06_parallel}
+\input{sections/07_repro_limits_roadmap}
+\input{sections/08_appendix}
+
+\end{document}

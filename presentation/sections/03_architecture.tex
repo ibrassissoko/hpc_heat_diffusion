@@ -1,0 +1,52 @@
+\begin{frame}{Architecture logicielle (C++17 modulaire)}
+\begin{itemize}
+  \item \texttt{grid}: stockage contigu \texttt{Grid2D}.
+  \item \texttt{boundary} / \texttt{initialization}: BC et IC encapsulees.
+  \item \texttt{solver\_common}: stabilite, MLUPS.
+  \item Solveurs separes: \texttt{sequential}, \texttt{openmp}, \texttt{mpi}, \texttt{hybrid}.
+  \item \texttt{cli}, \texttt{io}, \texttt{validation}, scripts, analyse.
+\end{itemize}
+\textbf{Sources:} \texttt{README.md:45-58}, \texttt{include/*.h}, \texttt{src/*.cpp}.
+\end{frame}
+
+\begin{frame}[fragile]{Data layout et cache-friendliness}
+\begin{lstlisting}[language=C++]
+class Grid2D {
+  std::size_t nx_, ny_;
+  std::vector<double> data_;
+  double& operator()(std::size_t i, std::size_t j);
+};
+\end{lstlisting}
+\begin{itemize}
+  \item Allocation contigue: localite spatiale et prefetch efficaces.
+  \item Index lineaire \(i\cdot ny + j\), boucle \(j\) interne.
+  \item \texttt{swap()} des buffers au lieu d'une copie complete.
+\end{itemize}
+\textbf{Source:} \texttt{include/grid.h:8-32}, \texttt{src/sequential\_solver.cpp:42-47}.
+\end{frame}
+
+\begin{frame}{Conditions limites et initialisation}
+\textbf{Boundary conditions}
+\begin{itemize}
+  \item Dirichlet: temperature imposee sur les bords.
+  \item Neumann homogene: copie du voisin interieur (derivee normale nulle).
+\end{itemize}
+\textbf{Initialisation}
+\begin{itemize}
+  \item \texttt{uniform}, \texttt{gaussian}, \texttt{random}, \texttt{hotspots}.
+\end{itemize}
+\textbf{Sources:}
+\begin{itemize}
+  \item BC: \texttt{src/boundary.cpp:14-35}
+  \item IC: \texttt{src/initialization.cpp:36-82}
+\end{itemize}
+\end{frame}
+
+\begin{frame}{CLI et instrumentation}
+\begin{itemize}
+  \item CLI riche: \texttt{--nx --ny --steps --alpha --dt --bc --init --threads --schedule --output ...}
+  \item Validation des options + garde-fous numeriques.
+  \item Instrumentation: \texttt{total\_time}, \texttt{compute\_time}, MLUPS, sortie CSV.
+\end{itemize}
+\textbf{Sources:} \texttt{src/cli.cpp:102-177}, \texttt{src/io.cpp:27-92}.
+\end{frame}

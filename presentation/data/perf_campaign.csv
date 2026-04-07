@@ -1,0 +1,6 @@
+mode,Nx,Ny,nsteps,ranks,threads,time_sec,mlups,efficiency,notes
+seq,2048,2048,600,1,1,4.8763659,515.0699622,1,"dt:auto"
+omp,2048,2048,600,1,1,5.7299474,438.3407778,1,"schedule:static"
+omp,2048,2048,600,1,2,4.9308591,509.3776863,1,"schedule:static"
+omp,2048,2048,600,1,4,4.188864,599.6063849,1,"schedule:static"
+omp,2048,2048,600,1,8,4.104251,611.9678353,1,"schedule:static"

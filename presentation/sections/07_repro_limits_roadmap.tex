@@ -1,0 +1,52 @@
+\begin{frame}{Reproductibilite experimentale}
+\begin{itemize}
+  \item CLI explicite, scripts Windows/Linux, scripts SLURM.
+  \item CSV standardises: mode, taille, steps, ranks, threads, temps, MLUPS.
+  \item Pipeline presentation regenerable: \texttt{presentation/tools/generate\_assets.py}.
+\end{itemize}
+\textbf{Sources:} \texttt{src/io.cpp:64-92}, \texttt{scripts/*.sh/*.ps1/*.slurm}.
+\end{frame}
+
+\begin{frame}{Audit de coherence (synthese)}
+\textbf{Contradictions detectees et resolues:}
+\begin{itemize}
+  \item Incoherence \texttt{bc} dans certains scripts de run: alignee sur \texttt{dirichlet} pour le cas principal.
+  \item Exemples README heterogenes: harmonises sur \(2048\times2048, 600\).
+\end{itemize}
+\vspace{0.2cm}
+\textbf{Point restant (trace explicitement):}
+\begin{itemize}
+  \item \texttt{sensitivity\_campaign.csv} ne porte pas \texttt{bc/init} dans le CSV; mapping fait par ordre d'execution.
+\end{itemize}
+\textbf{Voir:} \texttt{presentation/audit\_coherence.md}.
+\end{frame}
+
+\begin{frame}{Limites actuelles (declarees sans ambiguite)}
+\begin{itemize}
+  \item Campagne majoritairement locale Windows (representativite cluster partielle).
+  \item Peu de repetitions statistiques sur certains cas.
+  \item Pas de campagne strong/weak finale documentee en CSV cluster dans ce depot.
+\end{itemize}
+\vspace{0.2cm}
+\textbf{Formulation soutenance:}
+"Les limites sont identifiees, quantifiees, et liees a un plan d'action immediat."
+\end{frame}
+
+\begin{frame}{Roadmap semaine suivante}
+\begin{enumerate}
+  \item Campagne cluster Linux SLURM: strong/weak scaling MPI et hybride.
+  \item Repetitions \(\ge 5\) par point + mediane et dispersion.
+  \item Profiling compute/communication + pinning OpenMP.
+  \item Extension possible: decomposition 2D et overlap communication/calcul.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Conclusion}
+\begin{itemize}
+  \item Correction numerique et coherence \texttt{seq/omp} demontrees.
+  \item Acceleration OpenMP mesuree et interpretee (plafond memory-bound).
+  \item Base logicielle modulaire, propre, prete pour phase cluster distribuee.
+\end{itemize}
+\vspace{0.2cm}
+\textbf{Message final:} projet defendable scientifiquement et extensible techniquement.
+\end{frame}

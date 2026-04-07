@@ -1,0 +1,25 @@
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Objectif de la soutenance}
+\textbf{But:} demontrer une base HPC defendable, pas seulement un code qui tourne.
+\vspace{0.3cm}
+\begin{itemize}
+  \item Correction numerique (tests + coherence \texttt{seq} vs \texttt{omp}).
+  \item Performance quantifiee sur cas principal verrouille.
+  \item Architecture logicielle prete pour extension cluster MPI/hybride.
+\end{itemize}
+\vspace{0.2cm}
+\textbf{Cas principal (consistency lock):} \(2048\times2048\), 600 steps, \(\alpha=1\), \texttt{gaussian + dirichlet}.
+\end{frame}
+
+\begin{frame}{Plan}
+\begin{enumerate}
+  \item Probleme, modele et discretisation
+  \item Architecture C++17 et choices d'implementation
+  \item Validation numerique et qualite logicielle
+  \item Resultats de performance et interpretation HPC
+  \item MPI/hybride, reproductibilite, limites, roadmap
+\end{enumerate}
+\end{frame}

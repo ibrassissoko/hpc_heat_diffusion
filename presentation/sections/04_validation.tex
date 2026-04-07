@@ -1,0 +1,38 @@
+\begin{frame}{Strategie de validation}
+Pipeline de validation en 3 niveaux:
+\begin{enumerate}
+  \item Tests unitaires: grille, BC, invariants de base.
+  \item Test d'evolution sur petit cas de reference.
+  \item Comparaison champ complet \texttt{seq} vs \texttt{omp}.
+\end{enumerate}
+\vspace{0.2cm}
+Metriques de comparaison:
+\begin{itemize}
+  \item \(\max |T_{seq}-T_{omp}|\)
+  \item \(\|T_{seq}-T_{omp}\|_2\)
+  \item \(\|T_{seq}-T_{omp}\|_2 / \|T_{seq}\|_2\)
+\end{itemize}
+\textbf{Sources:} \texttt{docs/validation\_plan.md}, \texttt{tests/test\_validation.cpp}.
+\end{frame}
+
+\begin{frame}{Validation numerique: coherence seq vs omp}
+\centering
+\input{tables/table_validation_norms.tex}
+\vspace{0.25cm}
+
+Cas de coherence utilise: \(512\times512\), 300 steps, \texttt{gaussian + neumann}.
+
+\textbf{Sources:}
+\texttt{results/field\_seq.csv}, \texttt{results/field\_omp.csv},
+\texttt{docs/rapport\_tests\_2026-04-06.md:30-33}.
+\end{frame}
+
+\begin{frame}{Validation perf locale du cas de coherence}
+\centering
+\input{tables/table_consistency_perf.tex}
+\vspace{0.2cm}
+
+\textbf{Lecture:} le run de coherence est numeriquement strict et sert de garde-fou avant interpretation perf.
+
+\textbf{Source:} \texttt{results/consistency\_perf.csv}.
+\end{frame}

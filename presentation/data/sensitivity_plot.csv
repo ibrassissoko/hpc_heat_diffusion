@@ -1,0 +1,7 @@
+scenario,time_sec,mlups
+seq_gaussian_dirichlet,0.8701979000,660.1558105000
+seq_gaussian_neumann,1.0422658000,551.1705363000
+seq_random_dirichlet,0.9627561000,596.6892342000
+omp4_gaussian_dirichlet,0.7122032000,806.6043511000
+omp4_gaussian_neumann,0.7173762000,800.7879269000
+omp4_random_dirichlet,0.7254627000,791.8618008000

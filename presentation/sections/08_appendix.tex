@@ -1,0 +1,37 @@
+\appendix
+
+\begin{frame}{Annexe A - Formules de metriques}
+\[
+\text{MLUPS}=\frac{(N_x-2)(N_y-2)\cdot steps}{t_{compute}\cdot 10^6}
+\]
+\[
+\text{Speedup}(p)=\frac{T_{seq}}{T_p},\qquad
+\text{Efficacite}(p)=\frac{\text{Speedup}(p)}{p}
+\]
+\textbf{Source implementation:} \texttt{src/solver\_common.cpp:32-39}.
+\end{frame}
+
+\begin{frame}[fragile]{Annexe B - Extrait BC Neumann}
+\begin{lstlisting}[language=C++]
+for (size_t i = 0; i < nx; ++i) {
+    field(i, 0) = field(i, 1);
+    field(i, ny - 1) = field(i, ny - 2);
+}
+for (size_t j = 0; j < ny; ++j) {
+    field(0, j) = field(1, j);
+    field(nx - 1, j) = field(nx - 2, j);
+}
+\end{lstlisting}
+\textbf{Source:} \texttt{src/boundary.cpp:28-35}.
+\end{frame}
+
+\begin{frame}{Annexe C - Donnees cluster}
+\textbf{A completer (source absente dans ce depot):}
+\begin{itemize}
+  \item Courbes strong scaling MPI sur cluster Linux.
+  \item Courbes weak scaling MPI/hybride sur cluster Linux.
+  \item Profiling Score-P multi-noeuds avec decomposition communication/calcul.
+\end{itemize}
+\vspace{0.2cm}
+Raison: scripts SLURM presents, mais CSV cluster finaux non fournis dans \texttt{results/}.
+\end{frame}

@@ -1,0 +1,86 @@
+\begin{frame}{Protocole benchmark principal}
+\textbf{Main case verrouille:}
+\begin{itemize}
+  \item \(N_x=N_y=2048\), \(steps=600\), \(\alpha=1.0\)
+  \item Initialisation \texttt{gaussian}, BC \texttt{dirichlet}
+  \item Comparaison: \texttt{seq} vs \texttt{omp} (1,2,4,8 threads)
+\end{itemize}
+\vspace{0.2cm}
+Metriques:
+\begin{itemize}
+  \item \texttt{compute\_time\_sec}
+  \item MLUPS = million lattice updates / seconde
+  \item speedup et efficacite parallele
+\end{itemize}
+\textbf{Source:} \texttt{results/perf\_campaign.csv}.
+\end{frame}
+
+\begin{frame}{Resultats principaux (table brute)}
+\centering
+\input{tables/table_main_perf.tex}
+\vspace{0.2cm}
+
+\textbf{Chiffres cles:}
+\begin{itemize}
+  \item \(t_{seq}=4.8763659\,s\)
+  \item \(t_{omp,8}=4.104251\,s\), speedup \(=1.188\)
+  \item MLUPS: 515.070 \(\to\) 611.968
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Courbes OpenMP: speedup et efficacite}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.48\textwidth,
+    height=0.50\textwidth,
+    xlabel={Threads}, ylabel={Speedup},
+    grid=major,
+    title={Speedup vs seq}
+]
+\addplot+[mark=*] table[x=threads,y=speedup,col sep=comma] {data/perf_omp_plot.csv};
+\end{axis}
+\end{tikzpicture}
+\hfill
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.48\textwidth,
+    height=0.50\textwidth,
+    xlabel={Threads}, ylabel={Efficacite},
+    grid=major,
+    title={Efficacite parallele}
+]
+\addplot+[mark=square*,color=teal] table[x=threads,y=efficiency,col sep=comma] {data/perf_omp_plot.csv};
+\end{axis}
+\end{tikzpicture}
+
+\vspace{0.2cm}
+Plafond observe: efficacite en baisse avec les threads (pattern memory-bound classique).
+\end{frame}
+
+\begin{frame}{Analyse memory-bound (lecture defendable)}
+\begin{itemize}
+  \item Stencil 5 points: faible intensite arithmetique (peu de FLOP par octet deplace).
+  \item Le scaling plafonne apres 4 threads: speedup 1.164 (4 th) \(\to\) 1.188 (8 th).
+  \item Estimation debit memoire a \texttt{omp(8)}:
+  \[
+  BW \approx 611.968\times 10^6\;\text{updates/s}\times 48\;\text{B/update} \approx 29.37\;\text{GB/s}
+  \]
+\end{itemize}
+\textbf{Sources:}
+\texttt{results/perf\_campaign.csv},
+\texttt{docs/presentation\_master\_dossier.md:440-445}.
+\end{frame}
+
+\begin{frame}{Sensibilite BC / initialisation (cas dedie)}
+\textbf{Cas sensibilite:} \(1024\times1024\), 550 steps.
+\vspace{0.2cm}
+
+\centering
+\input{tables/table_sensitivity.tex}
+
+\vspace{0.2cm}
+\footnotesize
+Note de traçabilite: le mapping scenario\(\leftrightarrow\)ligne est base sur l'ordre d'execution
+(voir \texttt{results/analyze\_sens.py}).
+\end{frame}

@@ -1,0 +1,48 @@
+\begin{frame}[fragile]{OpenMP: parallelisation du noyau}
+\begin{lstlisting}[language=C++]
+#pragma omp parallel for schedule(runtime)
+for (ptrdiff_t i = 1; i < (ptrdiff_t)nx - 1; ++i) {
+  for (size_t j = 1; j < ny - 1; ++j) {
+    // read old_buf, write new_buf[idx]
+  }
+}
+\end{lstlisting}
+\begin{itemize}
+  \item Politique de schedule configurable: static/dynamic/guided.
+  \item Nombre de threads controle via CLI + runtime OpenMP.
+  \item Pas de race: ecriture disjointe sur \texttt{new\_buf}.
+\end{itemize}
+\textbf{Source:} \texttt{src/openmp\_solver.cpp:16-31,68-95}.
+\end{frame}
+
+\begin{frame}[fragile]{MPI: decomposition 1D + halos non bloquants}
+\begin{lstlisting}[language=C++]
+MPI_Irecv(ghost_north, ..., north, TAG_DOWN, ...);
+MPI_Irecv(ghost_south, ..., south, TAG_UP, ...);
+MPI_Isend(first_row, ..., north, TAG_UP, ...);
+MPI_Isend(last_row,  ..., south, TAG_DOWN, ...);
+MPI_Waitall(4, requests, MPI_STATUSES_IGNORE);
+\end{lstlisting}
+\begin{itemize}
+  \item Partitionnement en lignes (row-wise decomposition).
+  \item Halos nord/sud + traitement des frontieres physiques locales.
+  \item Reduction finale sur rank 0 pour metriques globales.
+\end{itemize}
+\textbf{Source:} \texttt{src/mpi\_solver.cpp:20-50,110-141,197-239,272-293}.
+\end{frame}
+
+\begin{frame}[fragile]{Hybride MPI+OpenMP}
+\begin{lstlisting}[language=C++]
+// MPI decomposition + local OpenMP kernel
+#pragma omp parallel for schedule(runtime)
+for (ptrdiff_t li = interior_begin; li <= interior_end; ++li) {
+  update_row(local_current, local_next, (size_t)li, ...);
+}
+\end{lstlisting}
+\begin{itemize}
+  \item MPI distribue les sous-domaines entre ranks.
+  \item OpenMP accelere le calcul interieur de chaque rank.
+  \item Point de vigilance: mapping ranks \(\times\) threads pour eviter oversubscription.
+\end{itemize}
+\textbf{Source:} \texttt{src/hybrid\_solver.cpp:38-47,221-236}.
+\end{frame}

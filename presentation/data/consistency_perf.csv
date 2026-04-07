@@ -1,0 +1,3 @@
+mode,Nx,Ny,nsteps,ranks,threads,time_sec,mlups,efficiency,notes
+seq,512,512,300,1,1,0.0665702,1172.146095,1,"dt:auto"
+omp,512,512,300,1,8,0.0502368,1553.243837,1,"schedule:static"

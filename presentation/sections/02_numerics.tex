@@ -1,0 +1,49 @@
+\begin{frame}{Discretisation explicite et stencil 5 points}
+Pour un point interieur \((i,j)\):
+\[
+T^{n+1}_{i,j}=T^n_{i,j}+c_x\left(T^n_{i-1,j}+T^n_{i+1,j}-2T^n_{i,j}\right)
++c_y\left(T^n_{i,j-1}+T^n_{i,j+1}-2T^n_{i,j}\right)
+\]
+avec \(c_x=\alpha\Delta t/\Delta x^2\), \(c_y=\alpha\Delta t/\Delta y^2\).
+
+Si \(\Delta x=\Delta y=h\):
+\[
+T^{n+1}_{i,j}=T^n_{i,j}+\text{factor}\,(N+S+W+E-4C)
+\]
+\textbf{Source code:} \texttt{src/sequential\_solver.cpp:50-62}, \texttt{src/openmp\_solver.cpp:80-92}.
+\end{frame}
+
+\begin{frame}{Stabilite numerique et politique de \(\Delta t\)}
+Critere explicite:
+\[
+\Delta t \le \frac{1}{2\alpha\left(1/\Delta x^2+1/\Delta y^2\right)}
+\]
+\begin{itemize}
+  \item Si \texttt{--dt} absent: \(\Delta t=0.9\times\Delta t_{\max}\).
+  \item Si \texttt{--dt} fourni: verification optionnelle via \texttt{--check-stability}.
+\end{itemize}
+\textbf{Impl.:} \texttt{src/solver\_common.cpp:8-30} et \texttt{src/cli.cpp:120-164}.
+\vspace{0.15cm}
+\textbf{Main case:} \(N_x=N_y=2048, L_x=L_y=1, \alpha=1\Rightarrow \Delta t_{\max}\approx 5.97\times10^{-8}\).
+\end{frame}
+
+\begin{frame}[fragile]{Double buffering et dependances}
+\begin{lstlisting}[language=C++]
+const double* old_buf = current.raw_data();
+double* new_buf = next.raw_data();
+
+for (i = 1; i < nx - 1; ++i) {
+  for (j = 1; j < ny - 1; ++j) {
+    // read only from old_buf
+    // write only to new_buf[idx]
+  }
+}
+apply_boundary_conditions(next, cfg);
+current.swap(next);
+\end{lstlisting}
+\begin{itemize}
+  \item Pas de read-after-write intra-step.
+  \item Parallelisation OpenMP facilitee (ecriture disjointe).
+\end{itemize}
+\textbf{Source:} \texttt{src/sequential\_solver.cpp:37-72}, \texttt{src/openmp\_solver.cpp:67-102}.
+\end{frame}

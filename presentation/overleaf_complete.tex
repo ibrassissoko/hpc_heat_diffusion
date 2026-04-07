@@ -1,0 +1,479 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+
+\usetheme{Madrid}
+\usecolortheme{default}
+\setbeamertemplate{navigation symbols}{}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[french]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{siunitx}
+\usepackage{pgfplots}
+\usepackage{pgfplotstable}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{hyperref}
+
+\pgfplotsset{compat=1.18}
+\sisetup{round-mode=places,round-precision=3}
+
+\definecolor{codebg}{RGB}{248,248,248}
+\definecolor{codekw}{RGB}{0,82,155}
+\definecolor{codecm}{RGB}{0,128,0}
+
+\lstset{
+  basicstyle=\ttfamily\scriptsize,
+  backgroundcolor=\color{codebg},
+  keywordstyle=\color{codekw}\bfseries,
+  commentstyle=\color{codecm},
+  showstringspaces=false,
+  frame=single,
+  breaklines=true
+}
+
+\title{Parallel Stencil-Based Heat Diffusion Solver}
+\subtitle{Soutenance HPC - Validation numerique, performance et readiness cluster}
+\author{Projet \texttt{hpc\_heat\_diffusion}}
+\date{06 avril 2026}
+
+\begin{document}
+
+% ===== SECTION: 00_title.tex =====
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Objectif de la soutenance}
+\textbf{But:} demontrer une base HPC defendable, pas seulement un code qui tourne.
+\vspace{0.3cm}
+\begin{itemize}
+  \item Correction numerique (tests + coherence \texttt{seq} vs \texttt{omp}).
+  \item Performance quantifiee sur cas principal verrouille.
+  \item Architecture logicielle prete pour extension cluster MPI/hybride.
+\end{itemize}
+\vspace{0.2cm}
+\textbf{Cas principal (consistency lock):} \(2048\times2048\), 600 steps, \(\alpha=1\), \texttt{gaussian + dirichlet}.
+\end{frame}
+
+\begin{frame}{Plan}
+\begin{enumerate}
+  \item Probleme, modele et discretisation
+  \item Architecture C++17 et choices d'implementation
+  \item Validation numerique et qualite logicielle
+  \item Resultats de performance et interpretation HPC
+  \item MPI/hybride, reproductibilite, limites, roadmap
+\end{enumerate}
+\end{frame}
+
+% ===== SECTION: 01_context_model.tex =====
+
+\begin{frame}{Probleme scientifique et enjeu HPC}
+\begin{itemize}
+  \item Equation de la chaleur 2D, schema explicite, stencil 5 points.
+  \item Pattern central en HPC: cout memoire important, intensite arithmetique faible.
+  \item Enjeu reel: \textbf{correction + performance + reproductibilite}.
+\end{itemize}
+\vspace{0.2cm}
+\textbf{Source:} \texttt{docs/presentation\_master\_dossier.md:52-72}.
+\end{frame}
+
+\begin{frame}{Modele mathematique continu}
+\[
+\frac{\partial T}{\partial t} = \alpha\left(\frac{\partial^2 T}{\partial x^2}+\frac{\partial^2 T}{\partial y^2}\right)
+\]
+\begin{itemize}
+  \item Domaine 2D discretise en \(N_x\times N_y\).
+  \item Conditions aux limites supportees: Dirichlet et Neumann.
+  \item Conditions initiales supportees: uniform, gaussian, random, hotspots.
+\end{itemize}
+\textbf{Sources:} \texttt{README.md:5-58}, \texttt{include/config.h:13-79}.
+\end{frame}
+
+% ===== SECTION: 02_numerics.tex =====
+
+\begin{frame}{Discretisation explicite et stencil 5 points}
+Pour un point interieur \((i,j)\):
+\[
+T^{n+1}_{i,j}=T^n_{i,j}+c_x\left(T^n_{i-1,j}+T^n_{i+1,j}-2T^n_{i,j}\right)
++c_y\left(T^n_{i,j-1}+T^n_{i,j+1}-2T^n_{i,j}\right)
+\]
+avec \(c_x=\alpha\Delta t/\Delta x^2\), \(c_y=\alpha\Delta t/\Delta y^2\).
+
+Si \(\Delta x=\Delta y=h\):
+\[
+T^{n+1}_{i,j}=T^n_{i,j}+\text{factor}\,(N+S+W+E-4C)
+\]
+\textbf{Source code:} \texttt{src/sequential\_solver.cpp:50-62}, \texttt{src/openmp\_solver.cpp:80-92}.
+\end{frame}
+
+\begin{frame}{Stabilite numerique et politique de \(\Delta t\)}
+Critere explicite:
+\[
+\Delta t \le \frac{1}{2\alpha\left(1/\Delta x^2+1/\Delta y^2\right)}
+\]
+\begin{itemize}
+  \item Si \texttt{--dt} absent: \(\Delta t=0.9\times\Delta t_{\max}\).
+  \item Si \texttt{--dt} fourni: verification optionnelle via \texttt{--check-stability}.
+\end{itemize}
+\textbf{Impl.:} \texttt{src/solver\_common.cpp:8-30} et \texttt{src/cli.cpp:120-164}.
+\vspace{0.15cm}
+\textbf{Main case:} \(N_x=N_y=2048, L_x=L_y=1, \alpha=1\Rightarrow \Delta t_{\max}\approx 5.97\times10^{-8}\).
+\end{frame}
+
+\begin{frame}[fragile]{Double buffering et dependances}
+\begin{lstlisting}[language=C++]
+const double* old_buf = current.raw_data();
+double* new_buf = next.raw_data();
+
+for (i = 1; i < nx - 1; ++i) {
+  for (j = 1; j < ny - 1; ++j) {
+    // read only from old_buf
+    // write only to new_buf[idx]
+  }
+}
+apply_boundary_conditions(next, cfg);
+current.swap(next);
+\end{lstlisting}
+\begin{itemize}
+  \item Pas de read-after-write intra-step.
+  \item Parallelisation OpenMP facilitee (ecriture disjointe).
+\end{itemize}
+\textbf{Source:} \texttt{src/sequential\_solver.cpp:37-72}, \texttt{src/openmp\_solver.cpp:67-102}.
+\end{frame}
+
+% ===== SECTION: 03_architecture.tex =====
+
+\begin{frame}{Architecture logicielle (C++17 modulaire)}
+\begin{itemize}
+  \item \texttt{grid}: stockage contigu \texttt{Grid2D}.
+  \item \texttt{boundary} / \texttt{initialization}: BC et IC encapsulees.
+  \item \texttt{solver\_common}: stabilite, MLUPS.
+  \item Solveurs separes: \texttt{sequential}, \texttt{openmp}, \texttt{mpi}, \texttt{hybrid}.
+  \item \texttt{cli}, \texttt{io}, \texttt{validation}, scripts, analyse.
+\end{itemize}
+\textbf{Sources:} \texttt{README.md:45-58}, \texttt{include/*.h}, \texttt{src/*.cpp}.
+\end{frame}
+
+\begin{frame}[fragile]{Data layout et cache-friendliness}
+\begin{lstlisting}[language=C++]
+class Grid2D {
+  std::size_t nx_, ny_;
+  std::vector<double> data_;
+  double& operator()(std::size_t i, std::size_t j);
+};
+\end{lstlisting}
+\begin{itemize}
+  \item Allocation contigue: localite spatiale et prefetch efficaces.
+  \item Index lineaire \(i\cdot ny + j\), boucle \(j\) interne.
+  \item \texttt{swap()} des buffers au lieu d'une copie complete.
+\end{itemize}
+\textbf{Source:} \texttt{include/grid.h:8-32}, \texttt{src/sequential\_solver.cpp:42-47}.
+\end{frame}
+
+\begin{frame}{Conditions limites et initialisation}
+\textbf{Boundary conditions}
+\begin{itemize}
+  \item Dirichlet: temperature imposee sur les bords.
+  \item Neumann homogene: copie du voisin interieur (derivee normale nulle).
+\end{itemize}
+\textbf{Initialisation}
+\begin{itemize}
+  \item \texttt{uniform}, \texttt{gaussian}, \texttt{random}, \texttt{hotspots}.
+\end{itemize}
+\textbf{Sources:}
+\begin{itemize}
+  \item BC: \texttt{src/boundary.cpp:14-35}
+  \item IC: \texttt{src/initialization.cpp:36-82}
+\end{itemize}
+\end{frame}
+
+\begin{frame}{CLI et instrumentation}
+\begin{itemize}
+  \item CLI riche: \texttt{--nx --ny --steps --alpha --dt --bc --init --threads --schedule --output ...}
+  \item Validation des options + garde-fous numeriques.
+  \item Instrumentation: \texttt{total\_time}, \texttt{compute\_time}, MLUPS, sortie CSV.
+\end{itemize}
+\textbf{Sources:} \texttt{src/cli.cpp:102-177}, \texttt{src/io.cpp:27-92}.
+\end{frame}
+
+% ===== SECTION: 04_validation.tex =====
+
+\begin{frame}{Strategie de validation}
+Pipeline de validation en 3 niveaux:
+\begin{enumerate}
+  \item Tests unitaires: grille, BC, invariants de base.
+  \item Test d'evolution sur petit cas de reference.
+  \item Comparaison champ complet \texttt{seq} vs \texttt{omp}.
+\end{enumerate}
+\vspace{0.2cm}
+Metriques de comparaison:
+\begin{itemize}
+  \item \(\max |T_{seq}-T_{omp}|\)
+  \item \(\|T_{seq}-T_{omp}\|_2\)
+  \item \(\|T_{seq}-T_{omp}\|_2 / \|T_{seq}\|_2\)
+\end{itemize}
+\textbf{Sources:} \texttt{docs/validation\_plan.md}, \texttt{tests/test\_validation.cpp}.
+\end{frame}
+
+\begin{frame}{Validation numerique: coherence seq vs omp}
+\centering
+\input{tables/table_validation_norms.tex}
+\vspace{0.25cm}
+
+Cas de coherence utilise: \(512\times512\), 300 steps, \texttt{gaussian + neumann}.
+
+\textbf{Sources:}
+\texttt{results/field\_seq.csv}, \texttt{results/field\_omp.csv},
+\texttt{docs/rapport\_tests\_2026-04-06.md:30-33}.
+\end{frame}
+
+\begin{frame}{Validation perf locale du cas de coherence}
+\centering
+\input{tables/table_consistency_perf.tex}
+\vspace{0.2cm}
+
+\textbf{Lecture:} le run de coherence est numeriquement strict et sert de garde-fou avant interpretation perf.
+
+\textbf{Source:} \texttt{results/consistency\_perf.csv}.
+\end{frame}
+
+% ===== SECTION: 05_performance.tex =====
+
+\begin{frame}{Protocole benchmark principal}
+\textbf{Main case verrouille:}
+\begin{itemize}
+  \item \(N_x=N_y=2048\), \(steps=600\), \(\alpha=1.0\)
+  \item Initialisation \texttt{gaussian}, BC \texttt{dirichlet}
+  \item Comparaison: \texttt{seq} vs \texttt{omp} (1,2,4,8 threads)
+\end{itemize}
+\vspace{0.2cm}
+Metriques:
+\begin{itemize}
+  \item \texttt{compute\_time\_sec}
+  \item MLUPS = million lattice updates / seconde
+  \item speedup et efficacite parallele
+\end{itemize}
+\textbf{Source:} \texttt{results/perf\_campaign.csv}.
+\end{frame}
+
+\begin{frame}{Resultats principaux (table brute)}
+\centering
+\input{tables/table_main_perf.tex}
+\vspace{0.2cm}
+
+\textbf{Chiffres cles:}
+\begin{itemize}
+  \item \(t_{seq}=4.8763659\,s\)
+  \item \(t_{omp,8}=4.104251\,s\), speedup \(=1.188\)
+  \item MLUPS: 515.070 \(\to\) 611.968
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Courbes OpenMP: speedup et efficacite}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.48\textwidth,
+    height=0.50\textwidth,
+    xlabel={Threads}, ylabel={Speedup},
+    grid=major,
+    title={Speedup vs seq}
+]
+\addplot+[mark=*] table[x=threads,y=speedup,col sep=comma] {data/perf_omp_plot.csv};
+\end{axis}
+\end{tikzpicture}
+\hfill
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.48\textwidth,
+    height=0.50\textwidth,
+    xlabel={Threads}, ylabel={Efficacite},
+    grid=major,
+    title={Efficacite parallele}
+]
+\addplot+[mark=square*,color=teal] table[x=threads,y=efficiency,col sep=comma] {data/perf_omp_plot.csv};
+\end{axis}
+\end{tikzpicture}
+
+\vspace{0.2cm}
+Plafond observe: efficacite en baisse avec les threads (pattern memory-bound classique).
+\end{frame}
+
+\begin{frame}{Analyse memory-bound (lecture defendable)}
+\begin{itemize}
+  \item Stencil 5 points: faible intensite arithmetique (peu de FLOP par octet deplace).
+  \item Le scaling plafonne apres 4 threads: speedup 1.164 (4 th) \(\to\) 1.188 (8 th).
+  \item Estimation debit memoire a \texttt{omp(8)}:
+  \[
+  BW \approx 611.968\times 10^6\;\text{updates/s}\times 48\;\text{B/update} \approx 29.37\;\text{GB/s}
+  \]
+\end{itemize}
+\textbf{Sources:}
+\texttt{results/perf\_campaign.csv},
+\texttt{docs/presentation\_master\_dossier.md:440-445}.
+\end{frame}
+
+\begin{frame}{Sensibilite BC / initialisation (cas dedie)}
+\textbf{Cas sensibilite:} \(1024\times1024\), 550 steps.
+\vspace{0.2cm}
+
+\centering
+\input{tables/table_sensitivity.tex}
+
+\vspace{0.2cm}
+\footnotesize
+Note de traçabilite: le mapping scenario\(\leftrightarrow\)ligne est base sur l'ordre d'execution
+(voir \texttt{results/analyze\_sens.py}).
+\end{frame}
+
+% ===== SECTION: 06_parallel.tex =====
+
+\begin{frame}[fragile]{OpenMP: parallelisation du noyau}
+\begin{lstlisting}[language=C++]
+#pragma omp parallel for schedule(runtime)
+for (ptrdiff_t i = 1; i < (ptrdiff_t)nx - 1; ++i) {
+  for (size_t j = 1; j < ny - 1; ++j) {
+    // read old_buf, write new_buf[idx]
+  }
+}
+\end{lstlisting}
+\begin{itemize}
+  \item Politique de schedule configurable: static/dynamic/guided.
+  \item Nombre de threads controle via CLI + runtime OpenMP.
+  \item Pas de race: ecriture disjointe sur \texttt{new\_buf}.
+\end{itemize}
+\textbf{Source:} \texttt{src/openmp\_solver.cpp:16-31,68-95}.
+\end{frame}
+
+\begin{frame}[fragile]{MPI: decomposition 1D + halos non bloquants}
+\begin{lstlisting}[language=C++]
+MPI_Irecv(ghost_north, ..., north, TAG_DOWN, ...);
+MPI_Irecv(ghost_south, ..., south, TAG_UP, ...);
+MPI_Isend(first_row, ..., north, TAG_UP, ...);
+MPI_Isend(last_row,  ..., south, TAG_DOWN, ...);
+MPI_Waitall(4, requests, MPI_STATUSES_IGNORE);
+\end{lstlisting}
+\begin{itemize}
+  \item Partitionnement en lignes (row-wise decomposition).
+  \item Halos nord/sud + traitement des frontieres physiques locales.
+  \item Reduction finale sur rank 0 pour metriques globales.
+\end{itemize}
+\textbf{Source:} \texttt{src/mpi\_solver.cpp:20-50,110-141,197-239,272-293}.
+\end{frame}
+
+\begin{frame}[fragile]{Hybride MPI+OpenMP}
+\begin{lstlisting}[language=C++]
+// MPI decomposition + local OpenMP kernel
+#pragma omp parallel for schedule(runtime)
+for (ptrdiff_t li = interior_begin; li <= interior_end; ++li) {
+  update_row(local_current, local_next, (size_t)li, ...);
+}
+\end{lstlisting}
+\begin{itemize}
+  \item MPI distribue les sous-domaines entre ranks.
+  \item OpenMP accelere le calcul interieur de chaque rank.
+  \item Point de vigilance: mapping ranks \(\times\) threads pour eviter oversubscription.
+\end{itemize}
+\textbf{Source:} \texttt{src/hybrid\_solver.cpp:38-47,221-236}.
+\end{frame}
+
+% ===== SECTION: 07_repro_limits_roadmap.tex =====
+
+\begin{frame}{Reproductibilite experimentale}
+\begin{itemize}
+  \item CLI explicite, scripts Windows/Linux, scripts SLURM.
+  \item CSV standardises: mode, taille, steps, ranks, threads, temps, MLUPS.
+  \item Pipeline presentation regenerable: \texttt{presentation/tools/generate\_assets.py}.
+\end{itemize}
+\textbf{Sources:} \texttt{src/io.cpp:64-92}, \texttt{scripts/*.sh/*.ps1/*.slurm}.
+\end{frame}
+
+\begin{frame}{Audit de coherence (synthese)}
+\textbf{Contradictions detectees et resolues:}
+\begin{itemize}
+  \item Incoherence \texttt{bc} dans certains scripts de run: alignee sur \texttt{dirichlet} pour le cas principal.
+  \item Exemples README heterogenes: harmonises sur \(2048\times2048, 600\).
+\end{itemize}
+\vspace{0.2cm}
+\textbf{Point restant (trace explicitement):}
+\begin{itemize}
+  \item \texttt{sensitivity\_campaign.csv} ne porte pas \texttt{bc/init} dans le CSV; mapping fait par ordre d'execution.
+\end{itemize}
+\textbf{Voir:} \texttt{presentation/audit\_coherence.md}.
+\end{frame}
+
+\begin{frame}{Limites actuelles (declarees sans ambiguite)}
+\begin{itemize}
+  \item Campagne majoritairement locale Windows (representativite cluster partielle).
+  \item Peu de repetitions statistiques sur certains cas.
+  \item Pas de campagne strong/weak finale documentee en CSV cluster dans ce depot.
+\end{itemize}
+\vspace{0.2cm}
+\textbf{Formulation soutenance:}
+"Les limites sont identifiees, quantifiees, et liees a un plan d'action immediat."
+\end{frame}
+
+\begin{frame}{Roadmap semaine suivante}
+\begin{enumerate}
+  \item Campagne cluster Linux SLURM: strong/weak scaling MPI et hybride.
+  \item Repetitions \(\ge 5\) par point + mediane et dispersion.
+  \item Profiling compute/communication + pinning OpenMP.
+  \item Extension possible: decomposition 2D et overlap communication/calcul.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Conclusion}
+\begin{itemize}
+  \item Correction numerique et coherence \texttt{seq/omp} demontrees.
+  \item Acceleration OpenMP mesuree et interpretee (plafond memory-bound).
+  \item Base logicielle modulaire, propre, prete pour phase cluster distribuee.
+\end{itemize}
+\vspace{0.2cm}
+\textbf{Message final:} projet defendable scientifiquement et extensible techniquement.
+\end{frame}
+
+% ===== SECTION: 08_appendix.tex =====
+
+\appendix
+
+\begin{frame}{Annexe A - Formules de metriques}
+\[
+\text{MLUPS}=\frac{(N_x-2)(N_y-2)\cdot steps}{t_{compute}\cdot 10^6}
+\]
+\[
+\text{Speedup}(p)=\frac{T_{seq}}{T_p},\qquad
+\text{Efficacite}(p)=\frac{\text{Speedup}(p)}{p}
+\]
+\textbf{Source implementation:} \texttt{src/solver\_common.cpp:32-39}.
+\end{frame}
+
+\begin{frame}[fragile]{Annexe B - Extrait BC Neumann}
+\begin{lstlisting}[language=C++]
+for (size_t i = 0; i < nx; ++i) {
+    field(i, 0) = field(i, 1);
+    field(i, ny - 1) = field(i, ny - 2);
+}
+for (size_t j = 0; j < ny; ++j) {
+    field(0, j) = field(1, j);
+    field(nx - 1, j) = field(nx - 2, j);
+}
+\end{lstlisting}
+\textbf{Source:} \texttt{src/boundary.cpp:28-35}.
+\end{frame}
+
+\begin{frame}{Annexe C - Donnees cluster}
+\textbf{A completer (source absente dans ce depot):}
+\begin{itemize}
+  \item Courbes strong scaling MPI sur cluster Linux.
+  \item Courbes weak scaling MPI/hybride sur cluster Linux.
+  \item Profiling Score-P multi-noeuds avec decomposition communication/calcul.
+\end{itemize}
+\vspace{0.2cm}
+Raison: scripts SLURM presents, mais CSV cluster finaux non fournis dans \texttt{results/}.
+\end{frame}
+
+\\end{document}
+

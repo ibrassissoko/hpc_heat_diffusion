@@ -1,0 +1,21 @@
+\begin{frame}{Probleme scientifique et enjeu HPC}
+\begin{itemize}
+  \item Equation de la chaleur 2D, schema explicite, stencil 5 points.
+  \item Pattern central en HPC: cout memoire important, intensite arithmetique faible.
+  \item Enjeu reel: \textbf{correction + performance + reproductibilite}.
+\end{itemize}
+\vspace{0.2cm}
+\textbf{Source:} \texttt{docs/presentation\_master\_dossier.md:52-72}.
+\end{frame}
+
+\begin{frame}{Modele mathematique continu}
+\[
+\frac{\partial T}{\partial t} = \alpha\left(\frac{\partial^2 T}{\partial x^2}+\frac{\partial^2 T}{\partial y^2}\right)
+\]
+\begin{itemize}
+  \item Domaine 2D discretise en \(N_x\times N_y\).
+  \item Conditions aux limites supportees: Dirichlet et Neumann.
+  \item Conditions initiales supportees: uniform, gaussian, random, hotspots.
+\end{itemize}
+\textbf{Sources:} \texttt{README.md:5-58}, \texttt{include/config.h:13-79}.
+\end{frame}
