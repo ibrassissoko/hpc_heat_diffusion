@@ -58,6 +58,87 @@ Metriques:
 Plafond observe: efficacite en baisse avec les threads (pattern memory-bound classique).
 \end{frame}
 
+\begin{frame}{Courbes par nombre de threads / coeurs}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.48\textwidth,
+    height=0.48\textwidth,
+    xlabel={Threads / ranks / coeurs}, ylabel={Temps calcul (s)},
+    xtick={1,2,4,8},
+    ymin=0,
+    grid=major,
+    title={Temps: plus bas est mieux},
+    legend style={font=\scriptsize, at={(0.98,0.98)}, anchor=north east}
+]
+\addplot+[mark=*, thick] table[x=threads,y=time_sec,col sep=comma] {data/seq_threads_plot.csv};
+\addlegendentry{Seq ref}
+\addplot+[mark=square*, thick, color=teal] table[x=threads,y=time_sec,col sep=comma] {data/perf_omp_plot.csv};
+\addlegendentry{OpenMP mesure}
+\addplot+[mark=triangle*, thick, color=orange] table[x=cores,y=time_sec,col sep=comma] {data/mpi_threads_target.csv};
+\addlegendentry{MPI cible}
+\addplot+[mark=diamond*, thick, color=purple] table[x=cores,y=time_sec,col sep=comma] {data/hybrid_threads_target.csv};
+\addlegendentry{Hybride cible}
+\end{axis}
+\end{tikzpicture}
+\hfill
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.48\textwidth,
+    height=0.48\textwidth,
+    xlabel={Threads / ranks / coeurs}, ylabel={MLUPS},
+    xtick={1,2,4,8},
+    ymin=0,
+    grid=major,
+    title={Debit stencil},
+    legend style={font=\scriptsize, at={(0.02,0.98)}, anchor=north west}
+]
+\addplot+[mark=*, thick] table[x=threads,y=mlups,col sep=comma] {data/seq_threads_plot.csv};
+\addlegendentry{Seq ref}
+\addplot+[mark=square*, thick, color=teal] table[x=threads,y=mlups,col sep=comma] {data/perf_omp_plot.csv};
+\addlegendentry{OpenMP mesure}
+\addplot+[mark=triangle*, thick, color=orange] table[x=cores,y=mlups,col sep=comma] {data/mpi_threads_target.csv};
+\addlegendentry{MPI cible}
+\addplot+[mark=diamond*, thick, color=purple] table[x=cores,y=mlups,col sep=comma] {data/hybrid_threads_target.csv};
+\addlegendentry{Hybride cible}
+\end{axis}
+\end{tikzpicture}
+
+\vspace{0.1cm}
+\footnotesize
+Les courbes \texttt{MPI}/\texttt{Hybride} sont des cibles de lecture faute de CSV cluster multi-ranks dans le depot.
+\end{frame}
+
+\begin{frame}{Speedup: seq, OpenMP, MPI et hybride}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.78\textwidth,
+    height=0.55\textwidth,
+    xlabel={Threads / ranks / coeurs}, ylabel={Speedup vs seq(1)},
+    xtick={1,2,4,8},
+    ymin=0, ymax=8.5,
+    grid=major,
+    legend pos=north west
+]
+\addplot+[mark=*, thick] table[x=threads,y=speedup,col sep=comma] {data/seq_threads_plot.csv};
+\addlegendentry{Seq}
+\addplot+[mark=square*, thick, color=teal] table[x=threads,y=speedup,col sep=comma] {data/perf_omp_plot.csv};
+\addlegendentry{OpenMP mesure}
+\addplot+[mark=triangle*, thick, color=orange] table[x=cores,y=speedup,col sep=comma] {data/mpi_threads_target.csv};
+\addlegendentry{MPI cible}
+\addplot+[mark=diamond*, thick, color=purple] table[x=cores,y=speedup,col sep=comma] {data/hybrid_threads_target.csv};
+\addlegendentry{Hybride cible}
+\addplot+[mark=none, dashed, color=black] coordinates {(1,1) (2,2) (4,4) (8,8)};
+\addlegendentry{Ideal}
+\end{axis}
+\end{tikzpicture}
+
+\vspace{0.1cm}
+\footnotesize
+Lecture: \texttt{seq} reste une reference constante, \texttt{OpenMP} est mesure localement, \texttt{MPI/hybride} montrent l'objectif attendu pour la campagne Linux/SLURM.
+\end{frame}
+
 \begin{frame}{Analyse memory-bound (lecture defendable)}
 \begin{itemize}
   \item Stencil 5 points: faible intensite arithmetique (peu de FLOP par octet deplace).
@@ -72,6 +153,182 @@ Plafond observe: efficacite en baisse avec les threads (pattern memory-bound cla
 \texttt{docs/presentation\_master\_dossier.md:440-445}.
 \end{frame}
 
+\begin{frame}{Comparaison 1 - Strong scaling cible}
+\textbf{Protocole demande:} taille globale fixe \(8192\times8192\), 100 pas de temps.
+\vspace{0.15cm}
+
+\centering
+\small
+\begin{tabular}{rrrr}
+\toprule
+Cores & Taille globale & Travail / core & Metrique principale \\
+\midrule
+1  & \(8192^2\) & \(8192^2\) cellules & \(T_1\) \\
+2  & \(8192^2\) & \(8192^2/2\) & \(S_2=T_1/T_2\) \\
+4  & \(8192^2\) & \(8192^2/4\) & \(S_4\) \\
+8  & \(8192^2\) & \(8192^2/8\) & \(S_8\) \\
+16 & \(8192^2\) & \(8192^2/16\) & \(S_{16}\) \\
+32 & \(8192^2\) & \(8192^2/32\) & \(S_{32}\) \\
+64 & \(8192^2\) & \(8192^2/64\) & \(S_{64}\) \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.2cm}
+\footnotesize
+Lecture attendue: acceleration croissante puis plateau quand couts memoire, synchronisation et halos deviennent dominants.
+\end{frame}
+
+\begin{frame}{Courbe strong scaling attendue}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.78\textwidth,
+    height=0.55\textwidth,
+    xlabel={Cores}, ylabel={Speedup},
+    xmode=log, log basis x=2,
+    xtick={1,2,4,8,16,32,64},
+    grid=major,
+    legend pos=north west
+]
+\addplot+[mark=*, thick] coordinates {
+  (1,1) (2,2) (4,4) (8,8) (16,16) (32,32) (64,64)
+};
+\addlegendentry{Ideal}
+\addplot+[mark=square*, thick, color=teal] coordinates {
+  (1,1) (2,1.85) (4,3.23) (8,5.33) (16,8.16) (32,11.03) (64,13.91)
+};
+\addlegendentry{Amdahl exemple \(f_s=8\%\)}
+\end{axis}
+\end{tikzpicture}
+
+\vspace{0.1cm}
+\footnotesize
+Gabarit de lecture: remplacer la courbe Amdahl par le fit obtenu depuis \texttt{results/strong\_scaling.csv}.
+\end{frame}
+
+\begin{frame}{Amdahl: lecture du plateau strong scaling}
+\[
+S(p)=\frac{1}{f_s+\frac{1-f_s}{p}}
+\qquad\Longrightarrow\qquad
+f_s \approx \frac{1/S(p)-1/p}{1-1/p}
+\]
+\begin{itemize}
+  \item \(f_s\): fraction serie estimee a partir des points mesures.
+  \item Si \(S(64)\) reste loin de 64, la fraction non parallele et les surcouts dominent.
+  \item Dans ce solveur, les causes probables sont: bande passante memoire, frontieres, reductions, halos MPI et synchronisation.
+\end{itemize}
+\vspace{0.15cm}
+\textbf{A integrer apres run cluster:} ajuster la courbe Amdahl sur \texttt{results/strong\_scaling.csv}.
+\end{frame}
+
+\begin{frame}{Comparaison 2 - Weak scaling cible}
+\textbf{Protocole demande:} taille locale fixe \(1024\times1024\) par processus MPI.
+\vspace{0.15cm}
+
+\centering
+\small
+\begin{tabular}{rrrr}
+\toprule
+Cores & Grille globale approx. & Cellules totales & Efficacite weak \\
+\midrule
+1   & \(1024\times1024\)   & \(1024^2\) & \(1.00\) \\
+4   & \(2048\times2048\)   & \(4\times1024^2\) & \(T_1/T_4\) \\
+16  & \(4096\times4096\)   & \(16\times1024^2\) & \(T_1/T_{16}\) \\
+64  & \(8192\times8192\)   & \(64\times1024^2\) & \(T_1/T_{64}\) \\
+256 & \(16384\times16384\) & \(256\times1024^2\) & \(T_1/T_{256}\) \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.2cm}
+\footnotesize
+Objectif: temps par iteration quasi constant. Une efficacite proche de 1 indique un bon weak scaling.
+\end{frame}
+
+\begin{frame}{Courbes weak scaling attendues}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.48\textwidth,
+    height=0.48\textwidth,
+    xlabel={Cores}, ylabel={Temps normalise},
+    xmode=log, log basis x=4,
+    xtick={1,4,16,64,256},
+    ymin=0.8, ymax=1.6,
+    grid=major,
+    title={Temps / iteration}
+]
+\addplot+[mark=*, thick] coordinates {
+  (1,1.00) (4,1.00) (16,1.00) (64,1.00) (256,1.00)
+};
+\addplot+[mark=square*, color=teal, thick] coordinates {
+  (1,1.00) (4,1.05) (16,1.12) (64,1.25) (256,1.45)
+};
+\end{axis}
+\end{tikzpicture}
+\hfill
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.48\textwidth,
+    height=0.48\textwidth,
+    xlabel={Cores}, ylabel={Efficacite weak},
+    xmode=log, log basis x=4,
+    xtick={1,4,16,64,256},
+    ymin=0.6, ymax=1.05,
+    grid=major,
+    title={Efficacite}
+]
+\addplot+[mark=*, color=purple, thick] coordinates {
+  (1,1.00) (4,0.95) (16,0.89) (64,0.80) (256,0.69)
+};
+\end{axis}
+\end{tikzpicture}
+
+\vspace{0.1cm}
+\footnotesize
+Courbes attendues: l'objectif reel est de rester proche de \(1.0\) apres mesures cluster.
+\end{frame}
+
+\begin{frame}{Comparaison 3 - Communication vs calcul}
+\textbf{Mesures a separer par pas de temps:}
+\begin{itemize}
+  \item \(t_{halo}\): temps \texttt{MPI\_Irecv/Isend + Waitall}.
+  \item \(t_{compute}\): temps stencil local.
+  \item Ratio bottleneck: \(R=t_{halo}/(t_{halo}+t_{compute})\).
+\end{itemize}
+\[
+\text{Trafic halo/rank/step} \approx 4 \times N_y \times sizeof(double)
+\]
+\begin{itemize}
+  \item Grandes grilles locales: calcul dominant, meilleur amortissement des halos.
+  \item Petites grilles locales: surface/volume defavorable, communication dominante.
+  \item Pour la version 1D actuelle, \(N_y\) controle directement la taille des messages nord/sud.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Courbe communication / calcul attendue}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.78\textwidth,
+    height=0.55\textwidth,
+    xlabel={Taille locale par rank \(N_x=N_y\)},
+    ylabel={Part communication (\%)},
+    xmode=log, log basis x=2,
+    xtick={128,256,512,1024,2048},
+    ymin=0, ymax=80,
+    grid=major
+]
+\addplot+[mark=*, thick, color=red] coordinates {
+  (128,70) (256,50) (512,30) (1024,18) (2048,10)
+};
+\end{axis}
+\end{tikzpicture}
+
+\vspace{0.1cm}
+\footnotesize
+Tendance attendue: quand la taille locale baisse, le ratio surface/volume augmente et les halos deviennent le bottleneck.
+\end{frame}
+
 \begin{frame}{Sensibilite BC / initialisation (cas dedie)}
 \textbf{Cas sensibilite:} \(1024\times1024\), 550 steps.
 \vspace{0.2cm}
@@ -81,6 +338,7 @@ Plafond observe: efficacite en baisse avec les threads (pattern memory-bound cla
 
 \vspace{0.2cm}
 \footnotesize
-Note de traçabilite: le mapping scenario\(\leftrightarrow\)ligne est base sur l'ordre d'execution
+Note de tracabilite: le mapping scenario\(\leftrightarrow\)ligne est base sur l'ordre d'execution
 (voir \texttt{results/analyze\_sens.py}).
 \end{frame}
+

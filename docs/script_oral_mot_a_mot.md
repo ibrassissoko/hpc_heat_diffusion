@@ -69,7 +69,7 @@ Transition:
 Temps cible: 45 s
 
 Texte:
-"Le stencil 5 points est un motif central du calcul scientifique. Le vrai enjeu est double: garantir la validite numerique et obtenir des performances reproductibles, pas seulement executer une formule."
+"Le stencil 5 points est un motif central du calcul scientifique.cd  Le vrai enjeu est double: garantir la validite numerique et obtenir des performances reproductibles, pas seulement executer une formule."
 
 ### Slide 3 - Modele mathematique
 Temps cible: 60 s

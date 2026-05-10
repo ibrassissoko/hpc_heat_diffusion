@@ -25,12 +25,21 @@
 - Expliquer memory-bound et le plateau de scaling.
 - Signaler que l'estimation BW est une approximation de premier ordre.
 
-## Slide 17-19
+## Slide 17-24
+- Presenter les trois comparaisons demandees: strong scaling, weak scaling, communication vs calcul.
+- Utiliser les courbes comme gabarits de lecture: ideal, attendu, puis a remplacer par CSV cluster.
+- Bien distinguer donnees mesurees localement et protocole cluster a executer.
+- Pour Amdahl, expliquer que la fraction serie sera extraite des temps reels `strong_scaling.csv`.
+- Pour communication/calcul, insister sur le ratio surface/volume des sous-domaines.
+
+## Slide 25-29
 - Decrire MPI (decomp 1D + halos non bloquants + gather).
 - Decrire hybride (MPI entre ranks, OMP intra-rank).
+- Presenter CUDA comme extension comparative optionnelle, pas comme resultat mesure.
+- La barre CUDA montre le potentiel attendu si le champ reste resident en memoire GPU.
 - Revenir sur reproductibilite (CSV + scripts + tools).
 
-## Slide 20-22
+## Slide 30-34
 - Montrer audit de coherence et transparence sur les limites.
 - Assumer les donnees cluster manquantes comme "A completer".
 - Conclure sur la valeur scientifique + valeur ingenierie.
@@ -42,3 +51,5 @@
    - Reponse: tests + coherence champ seq/omp + BC explicites.
 3. Pourquoi pas de strong/weak cluster final ?
    - Reponse: scripts prets, donnees cluster non encore exportees dans ce depot.
+4. Est-ce que CUDA est implemente ?
+   - Reponse: non, c'est une extension comparative proposee; le depot actuel couvre seq, OpenMP, MPI et hybride.

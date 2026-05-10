@@ -1,0 +1,186 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[french]{babel}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{siunitx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{pgfplots}
+\usepackage{pgfplotstable}
+\usepackage{listings}
+
+\geometry{margin=2.2cm}
+\pgfplotsset{compat=1.18}
+\sisetup{round-mode=places,round-precision=3}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  frame=single,
+  breaklines=true,
+  backgroundcolor=\color{gray!8}
+}
+
+\title{Rapport complet -- Courbes par nombre de threads/coeurs}
+\author{Projet \texttt{hpc\_heat\_diffusion}}
+\date{10 mai 2026}
+
+\begin{document}
+\maketitle
+
+\section{Resume executif}
+
+Ce rapport documente l'ajout des courbes \texttt{seq}, \texttt{OpenMP}, \texttt{MPI} et \texttt{hybride} en fonction du nombre de threads, ranks ou coeurs. Les mesures disponibles dans le depot couvrent le sequentiel et OpenMP. Les courbes MPI et hybride sont donc des courbes cibles, a remplacer par des mesures cluster Linux/SLURM.
+
+\begin{center}
+\begin{tabular}{lrrrr}
+\toprule
+Mode & Threads & Temps calcul (s) & MLUPS & Speedup \\
+\midrule
+seq & 1 & 4.876366 & 515.070 & 1.000 \\
+omp & 1 & 5.729947 & 438.341 & 0.851 \\
+omp & 2 & 4.930859 & 509.378 & 0.989 \\
+omp & 4 & 4.188864 & 599.606 & 1.164 \\
+omp & 8 & 4.104251 & 611.968 & 1.188 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Donnees ajoutees}
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Fichier & Role \\
+\midrule
+\texttt{presentation/data/seq\_threads\_plot.csv} & Reference sequentielle constante. \\
+\texttt{presentation/data/perf\_omp\_plot.csv} & Mesures OpenMP locales. \\
+\texttt{presentation/data/mpi\_threads\_target.csv} & Courbe cible MPI. \\
+\texttt{presentation/data/hybrid\_threads\_target.csv} & Courbe cible hybride. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Courbes principales}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.82\textwidth,
+    height=0.42\textwidth,
+    xlabel={Threads / ranks / coeurs},
+    ylabel={Temps calcul (s)},
+    xtick={1,2,4,8},
+    ymin=0,
+    grid=major,
+    legend pos=north east
+]
+\addplot+[mark=*, thick] table[x=threads,y=time_sec,col sep=comma] {../presentation/data/seq_threads_plot.csv};
+\addlegendentry{Seq ref}
+\addplot+[mark=square*, thick, color=teal] table[x=threads,y=time_sec,col sep=comma] {../presentation/data/perf_omp_plot.csv};
+\addlegendentry{OpenMP mesure}
+\addplot+[mark=triangle*, thick, color=orange] table[x=cores,y=time_sec,col sep=comma] {../presentation/data/mpi_threads_target.csv};
+\addlegendentry{MPI cible}
+\addplot+[mark=diamond*, thick, color=purple] table[x=cores,y=time_sec,col sep=comma] {../presentation/data/hybrid_threads_target.csv};
+\addlegendentry{Hybride cible}
+\end{axis}
+\end{tikzpicture}
+\caption{Temps de calcul en fonction du nombre de threads/ranks/coeurs.}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.82\textwidth,
+    height=0.42\textwidth,
+    xlabel={Threads / ranks / coeurs},
+    ylabel={Speedup vs seq(1)},
+    xtick={1,2,4,8},
+    ymin=0,
+    ymax=8.5,
+    grid=major,
+    legend pos=north west
+]
+\addplot+[mark=*, thick] table[x=threads,y=speedup,col sep=comma] {../presentation/data/seq_threads_plot.csv};
+\addlegendentry{Seq}
+\addplot+[mark=square*, thick, color=teal] table[x=threads,y=speedup,col sep=comma] {../presentation/data/perf_omp_plot.csv};
+\addlegendentry{OpenMP mesure}
+\addplot+[mark=triangle*, thick, color=orange] table[x=cores,y=speedup,col sep=comma] {../presentation/data/mpi_threads_target.csv};
+\addlegendentry{MPI cible}
+\addplot+[mark=diamond*, thick, color=purple] table[x=cores,y=speedup,col sep=comma] {../presentation/data/hybrid_threads_target.csv};
+\addlegendentry{Hybride cible}
+\addplot+[mark=none, dashed, color=black] coordinates {(1,1) (2,2) (4,4) (8,8)};
+\addlegendentry{Ideal}
+\end{axis}
+\end{tikzpicture}
+\caption{Speedup compare a la reference sequentielle.}
+\end{figure}
+
+\section{Exemples d'interpretation}
+
+\subsection{Exemple OpenMP 8 threads}
+
+\[
+S_8 = \frac{T_{seq}}{T_{omp8}} =
+\frac{4.8763659}{4.104251} = 1.188
+\]
+
+\[
+E_8 = \frac{S_8}{8} = 0.149
+\]
+
+Interpretation: le gain existe, mais l'efficacite est faible a 8 threads. Le noyau est probablement limite par la bande passante memoire.
+
+\subsection{Exemple de plateau}
+
+Entre 4 et 8 threads, le temps passe de \SI{4.188864}{s} a \SI{4.104251}{s}. Le gain marginal est faible, donc ajouter des threads ne suffit plus. Il faut ensuite regarder l'affinite CPU, la localite memoire, le scheduling et le profiling hardware.
+
+\subsection{Exemples de mapping hybride}
+
+\begin{center}
+\begin{tabular}{rll}
+\toprule
+Coeurs & Mapping possible & Objectif du test \\
+\midrule
+2 & \texttt{1 rank x 2 threads} & Reduire les communications MPI. \\
+2 & \texttt{2 ranks x 1 thread} & Observer le cout des halos. \\
+4 & \texttt{1 rank x 4 threads} & Tester OpenMP pur. \\
+4 & \texttt{2 ranks x 2 threads} & Chercher un compromis. \\
+8 & \texttt{2 ranks x 4 threads} & Bon candidat intra-noeud. \\
+8 & \texttt{4 ranks x 2 threads} & Alternative si OpenMP plafonne. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Exemples de commandes}
+
+\begin{lstlisting}[language=bash]
+.\scripts\run_sequential.ps1 -Nx 2048 -Ny 2048 -Steps 600 -Output results/seq_2048.csv
+.\scripts\run_openmp.ps1 -Nx 2048 -Ny 2048 -Steps 600 -Threads 8 -Output results/omp8_2048.csv
+.\scripts\run_mpi.ps1 -Nx 2048 -Ny 2048 -Steps 600 -Ranks 4 -Output results/mpi4_2048.csv
+.\scripts\run_hybrid.ps1 -Nx 2048 -Ny 2048 -Steps 600 -Ranks 2 -Threads 4 -Output results/hybrid_2x4_2048.csv
+\end{lstlisting}
+
+\section{Formules}
+
+\[
+\text{MLUPS} =
+\frac{(N_x-2)(N_y-2)\cdot steps}{t_{compute}\cdot 10^6}
+\]
+
+\[
+\text{Speedup}(p)=\frac{T_{seq}}{T_p}
+\qquad
+\text{Efficacite}(p)=\frac{\text{Speedup}(p)}{p}
+\]
+
+\section{Conclusion}
+
+La presentation contient maintenant les courbes demandees. Le rapport Markdown et le rapport LaTeX distinguent clairement les mesures disponibles des courbes cibles. La prochaine etape consiste a remplacer les fichiers \texttt{mpi\_threads\_target.csv} et \texttt{hybrid\_threads\_target.csv} par des mesures cluster.
+
+\end{document}

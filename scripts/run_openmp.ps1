@@ -3,7 +3,7 @@ param(
     [int]$Ny = 2048,
     [int]$Steps = 600,
     [double]$Alpha = 1.0,
-    [int]$Threads = 4,
+    [int]$Threads = 16,
     [string]$Schedule = "static",
     [string]$Init = "gaussian",
     [string]$Bc = "dirichlet",

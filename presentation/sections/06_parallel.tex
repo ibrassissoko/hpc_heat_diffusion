@@ -46,3 +46,106 @@ for (ptrdiff_t li = interior_begin; li <= interior_end; ++li) {
 \end{itemize}
 \textbf{Source:} \texttt{src/hybrid\_solver.cpp:38-47,221-236}.
 \end{frame}
+
+\begin{frame}{Exemples de mapping hybride}
+\centering
+\small
+\begin{tabular}{rll}
+\toprule
+Coeurs & Mapping possible & Objectif du test \\
+\midrule
+2 & \texttt{1 rank x 2 threads} & Moins de halos MPI \\
+2 & \texttt{2 ranks x 1 thread} & Mesurer le cout communication \\
+4 & \texttt{1 rank x 4 threads} & Reference OpenMP intra-noeud \\
+4 & \texttt{2 ranks x 2 threads} & Compromis MPI/OpenMP \\
+8 & \texttt{2 ranks x 4 threads} & Bon candidat intra-noeud \\
+8 & \texttt{4 ranks x 2 threads} & Alternative si OpenMP plafonne \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.25cm}
+\footnotesize
+Regle pratique: tester plusieurs mappings, car le meilleur depend de la bande passante memoire, des halos et de l'affinite CPU.
+\end{frame}
+
+\begin{frame}[fragile]{Exemples de commandes de campagne}
+\begin{lstlisting}[language=bash]
+.\scripts\run_sequential.ps1 -Nx 2048 -Ny 2048 -Steps 600 -Output results/seq_2048.csv
+
+.\scripts\run_openmp.ps1 -Nx 2048 -Ny 2048 -Steps 600 -Threads 8 -Output results/omp8_2048.csv
+
+.\scripts\run_mpi.ps1 -Nx 2048 -Ny 2048 -Steps 600 -Ranks 4 -Output results/mpi4_2048.csv
+
+.\scripts\run_hybrid.ps1 -Nx 2048 -Ny 2048 -Steps 600 -Ranks 2 -Threads 4 -Output results/hybrid_2x4_2048.csv
+\end{lstlisting}
+\vspace{-0.1cm}
+\footnotesize
+Chaque sortie CSV permet de recalculer MLUPS, speedup et efficacite avec la meme reference \texttt{seq(1)}.
+\end{frame}
+
+\begin{frame}{Exemple de calcul speedup}
+\textbf{Cas mesure:} OpenMP 8 threads.
+\[
+S_8=\frac{T_{seq}}{T_{omp8}}
+=\frac{4.8763659}{4.104251}
+=1.188
+\]
+\[
+E_8=\frac{S_8}{8}=0.149
+\]
+\begin{itemize}
+  \item Gain reel: le temps baisse de \(4.876\,s\) a \(4.104\,s\).
+  \item Rendement faible: la bande passante memoire limite le scaling.
+  \item Message soutenance: "OpenMP accelere, mais le noyau stencil atteint vite un plateau."
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Comparaison CPU / MPI / CUDA}
+\centering
+\small
+\begin{tabular}{llll}
+\toprule
+Version & Parallelisme & Point fort & Limite principale \\
+\midrule
+Seq & 1 coeur & Reference simple & Aucun scaling \\
+OpenMP & Memoire partagee & Facile intra-noeud & Bande passante memoire \\
+MPI & Memoire distribuee & Scaling multi-noeuds & Cout halos/reductions \\
+Hybride & MPI + threads & Moins de ranks, plus flexible & Placement ranks/threads \\
+CUDA & GPU SIMT & Tres haut debit stencil & Transferts + portage kernel \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.25cm}
+\begin{itemize}
+  \item CUDA est une extension optionnelle, pas une mesure disponible dans ce depot.
+  \item Comparaison attendue: GPU avantageux si la grille est grande et reste resident en memoire GPU.
+  \item Pour petits cas ou transferts frequents, le CPU peut rester competitif.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Courbe comparative CPU / MPI / CUDA}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    ybar,
+    width=0.78\textwidth,
+    height=0.52\textwidth,
+    ylabel={Debit relatif},
+    symbolic x coords={Seq,OpenMP,MPI,Hybride,CUDA},
+    xtick=data,
+    ymin=0,
+    ymax=22,
+    nodes near coords,
+    grid=major,
+    bar width=16pt
+]
+\addplot+[fill=teal!55] coordinates {
+  (Seq,1.0) (OpenMP,1.2) (MPI,6.0) (Hybride,8.0) (CUDA,20.0)
+};
+\end{axis}
+\end{tikzpicture}
+
+\vspace{0.1cm}
+\footnotesize
+Lecture qualitative: \texttt{Seq/OpenMP} vient des tendances locales; \texttt{MPI/Hybride/CUDA} illustre le potentiel attendu a valider par mesures.
+\end{frame}

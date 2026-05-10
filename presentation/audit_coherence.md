@@ -9,7 +9,7 @@ Perimetre: `docs/`, `results/`, `scripts/`, `src/`, `README.md`
 2. Cohesion des BC/IC pour les runs de performance.
 3. Coherence des chiffres perf (temps, MLUPS, speedup).
 4. Coherence validation numerique (max abs, L2).
-5. Traçabilite des hypotheses derivees (memory-bound, estimation BW).
+5. Tracabilite des hypotheses derivees (memory-bound, estimation BW).
 
 ## 2) Contradictions detectees
 
@@ -28,7 +28,15 @@ Perimetre: `docs/`, `results/`, `scripts/`, `src/`, `README.md`
 
 ### C3. Donnees cluster strong/weak finales absentes
 - Observation: scripts SLURM presents mais pas de CSV cluster finaux dans `results/`.
-- Resolution: marquer explicitement en slide annexe `A completer (source absente)`.
+- Resolution: marquer explicitement les nouvelles slides comme protocole/lecture attendue, et garder l'annexe `A completer (source absente)`.
+
+### C4. Courbes comparatives non issues de CSV mesures
+- Observation: les nouvelles courbes strong/weak/communication sont des gabarits de lecture.
+- Resolution: les intituler comme courbes attendues et documenter que les valeurs seront remplacees par les CSV cluster.
+
+### C5. CUDA non implemente dans le depot actuel
+- Observation: le depot contient `seq`, `omp`, `mpi`, `hybrid`, mais pas de source CUDA.
+- Resolution: presenter CUDA comme extension comparative optionnelle, sans annoncer de mesure GPU.
 
 ## 3) Version canonique adoptee
 
@@ -58,3 +66,4 @@ Perimetre: `docs/`, `results/`, `scripts/`, `src/`, `README.md`
 ## 5) Conclusion audit
 
 Le corpus est coherent pour une soutenance defendable, avec une seule reserve de tracabilite explicite (labeling du CSV de sensibilite par ordre d'execution). Cette reserve est documentee et non cachee.
+

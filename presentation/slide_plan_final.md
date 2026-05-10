@@ -22,18 +22,26 @@
 15. Courbe speedup
 16. Courbe efficacite
 17. Analyse memory-bound
-18. Sensibilite BC/init
+18. Comparaison strong scaling cible + Amdahl
+19. Courbe strong scaling attendue
+20. Comparaison weak scaling cible
+21. Courbes weak scaling attendues
+22. Communication vs calcul
+23. Courbe communication/calcul attendue
+24. Sensibilite BC/init
 
 ## Bloc 4 - Parallelisme distribue et exploitation
-19. OpenMP kernel
-20. MPI decomposition + halos
-21. Hybride MPI+OpenMP
-22. Reproductibilite
-23. Audit coherence
-24. Limites
-25. Roadmap
-26. Conclusion
+25. OpenMP kernel
+26. MPI decomposition + halos
+27. Hybride MPI+OpenMP
+28. Comparaison CPU/MPI/CUDA
+29. Courbe comparative CPU/MPI/CUDA
+30. Reproductibilite
+31. Audit coherence
+32. Limites
+33. Roadmap
+34. Conclusion
 
 ## Annexes
-27. Formules metriques
-28. Tracabilite des affirmations
+35. Formules metriques
+36. Tracabilite des affirmations
